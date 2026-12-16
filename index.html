@@ -176,6 +176,31 @@ body.show-display #snow, body.show-display .lights, body.show-display .ground { 
   h1 { font-size: 1.3rem; }
 }
 @media (prefers-reduced-motion: reduce) { .bar i, .tile .tscore { transition: none; } .tile .tscore.pulse { transform: none; } }
+/* มือถือ */
+@media (max-width: 600px) {
+  body { padding-left: 10px; padding-right: 10px; padding-block: 12px 32px; }
+  .wrap { gap: 14px; }
+  button { touch-action: manipulation; }
+
+  .top .right { display: grid; grid-template-columns: 1fr 1fr; width: 100%; }
+  #status { grid-column: 1 / -1; }
+  #finishArea button, #resetArea button { width: 100%; }
+
+  .tabs { grid-template-columns: 1fr 1fr; }
+
+  .cards { grid-template-columns: repeat(3, 1fr); gap: 6px; }
+  .card { padding: 10px 6px; gap: 8px; }
+  .card .name { text-align: center; overflow-wrap: anywhere; min-height: 3em; }
+  .card .score { font-size: 3rem; }
+  .card .total { font-size: .75rem; }
+  .btns { grid-template-columns: 1fr; }
+  .btns .plus { order: -1; min-height: 96px; font-size: 1.6rem; }
+  .btns button { min-height: 48px; }
+
+  th, td { padding: 10px 4px; white-space: normal; font-size: .8rem; }
+  th:first-child, td:first-child, td.pos { width: 28px; padding-left: 8px; }
+  th:last-child, td:last-child { padding-right: 8px; }
+}
 </style>
 
 <div id="controller">
