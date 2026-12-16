@@ -724,6 +724,18 @@ body.show-display #snow, body.show-display .lights, body.show-display .ground { 
   } catch (e) { clearTimeout(loadTimer); onErr(e); }
 })();
 </script>
-
+<style>
+@media (max-width: 600px) {
+  .wrap { gap: 12px; }
+  .top .right { gap: 6px; }
+  .top .ghost { width: 100%; padding: 8px 4px; font-size: .9rem; }
+  #finishArea:has(.confirm), #resetArea:has(.confirm) { grid-column: 1 / -1; }
+  .tab { padding: 8px 4px; }
+  .gamehead { gap: 8px; }
+  .gamehead .field { flex: 1 1 100% !important; }
+  .gamehead label { display: none; }
+  .steps { display: grid; grid-template-columns: repeat(3, 1fr); }
+}
+</style>
 </body>
 </html>
