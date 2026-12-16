@@ -737,5 +737,22 @@ body.show-display #snow, body.show-display .lights, body.show-display .ground { 
   .steps { display: grid; grid-template-columns: repeat(3, 1fr); }
 }
 </style>
+  <style>
+body.show-display .dispctl { top: 76px; }
+body.show-display #display { padding-top: 130px; }
+body.show-display .dispctl .ghost {
+  background: #ffd666;
+  border: 2px solid #fff3c4;
+  color: #2a1a00;
+  font-weight: 700;
+  box-shadow: 0 2px 8px rgba(0,0,0,.45);
+}
+body.show-display .dispctl .danger {
+  background: #c4262e;
+  border-color: #fff;
+  color: #fff;
+}
+body.show-display .dispctl .confirm { color: #fff; }
+</style>
 </body>
 </html>
