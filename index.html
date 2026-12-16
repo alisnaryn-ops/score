@@ -1,0 +1,704 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<style>:root{color-scheme:light;padding-block:env(safe-area-inset-top,0px) env(safe-area-inset-bottom,0px)}body{margin:0;font:14px system-ui,sans-serif}img{max-width:100%}[hidden]{display:none!important}</style>
+<title>ระบบนับคะแนน</title>
+<meta name="description" content="แอปนับคะแนนการแข่งขัน 3 ทีม (แอโรบิก เบสบอล เชียร์ลีดเดอร์) 3 เกม มีหน้าผู้ควบคุมสำหรับกดบวกลบคะแนน และหน้าจอแสดงผลที่โชว์เฉพาะคะแนนรวมของแต่ละทีมแบบสด คล้ายสกอร์บอร์ดกีฬา เปิดหน้าจอแสดงผลโดยต่อท้ายลิงก์ด้วย #display">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Prompt:wght@400;500;600;700&family=Sarabun:wght@400;500;600&display=swap">
+</head>
+<body>
+<style>
+/* Layout: one page, two views. Controller (default): game tabs, one score card per team, ranking. Display (#display): three big team totals only. */
+:root {
+  --bg: #f4f5f9;
+  --surface: #ffffff;
+  --fg: #151a2e;
+  --muted: #5d6480;
+  --line: #dfe2ec;
+  --accent: #2f3cff;
+  --accent-fg: #ffffff;
+  --gold: #b27a00;
+  --ok: #1a8a4a;
+  --bad: #c4262e;
+  --t1: #d6246e;
+  --t2: #0a7d86;
+  --t3: #d9680f;
+  --font-display: "Prompt", "Noto Sans Thai", system-ui, sans-serif;
+  --font-body: "Sarabun", "Noto Sans Thai", system-ui, sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0f1220; --surface: #1a1e33; --fg: #eef0fa; --muted: #9aa1c0; --line: #2c3250;
+    --accent: #7c86ff; --accent-fg: #0f1220; --gold: #f2c14e; --ok: #4cc983; --bad: #ff6b72;
+    --t1: #ff6aa8; --t2: #3fd0d9; --t3: #ff9a4d; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0f1220; --surface: #1a1e33; --fg: #eef0fa; --muted: #9aa1c0; --line: #2c3250;
+  --accent: #7c86ff; --accent-fg: #0f1220; --gold: #f2c14e; --ok: #4cc983; --bad: #ff6b72;
+  --t1: #ff6aa8; --t2: #3fd0d9; --t3: #ff9a4d; color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body {
+  background: var(--bg); color: var(--fg); font-family: var(--font-body); font-size: 16px; line-height: 1.5;
+  padding-block: 20px 48px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+.wrap { max-width: 880px; margin: 0 auto; display: flex; flex-direction: column; gap: 24px; }
+h1, h2 { font-family: var(--font-display); margin: 0; text-wrap: balance; }
+h1 { font-size: 1.6rem; font-weight: 700; }
+h2 { font-size: 1.1rem; font-weight: 600; }
+.top { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
+.top .right { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+button { font: inherit; cursor: pointer; }
+button:disabled { cursor: not-allowed; opacity: .45; }
+button:focus-visible, input:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+.ghost { background: transparent; color: var(--muted); border: 1px solid var(--line); border-radius: 8px; padding: 8px 14px; font-weight: 500; }
+.ghost:hover:not(:disabled) { color: var(--fg); border-color: var(--muted); }
+.danger { color: #fff; background: #c4262e; border-color: #c4262e; }
+.danger:hover:not(:disabled) { color: #fff; border-color: #c4262e; }
+.confirm { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; font-size: .95rem; }
+.status { display: inline-flex; align-items: center; gap: 6px; font-size: .85rem; color: var(--muted); }
+.status i { width: 9px; height: 9px; border-radius: 50%; background: var(--muted); }
+.status.ok i { background: var(--ok); }
+.status.bad i { background: var(--bad); }
+.notice { background: var(--surface); border: 1px solid var(--line); border-left: 4px solid var(--bad); border-radius: 8px; padding: 10px 14px; font-size: .95rem; }
+.hint { color: var(--muted); font-size: .9rem; }
+.hint code { background: var(--line); padding: 1px 6px; border-radius: 4px; font-size: .85em; }
+
+.tabs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; background: var(--line); padding: 4px; border-radius: 12px; }
+.tab { border: 0; background: transparent; color: var(--muted); padding: 10px 6px; border-radius: 9px; font-family: var(--font-display); font-weight: 500; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tab[aria-selected="true"] { background: var(--surface); color: var(--fg); font-weight: 600; box-shadow: 0 1px 3px rgba(0,0,0,.15); }
+
+.gamehead { display: flex; flex-wrap: wrap; gap: 12px 20px; align-items: end; justify-content: space-between; }
+.field { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.field label { font-size: .8rem; letter-spacing: .02em; color: var(--muted); }
+.field input { font: inherit; background: var(--surface); color: var(--fg); border: 1px solid var(--line); border-radius: 8px; padding: 8px 12px; width: 100%; min-width: 0; }
+.steps { display: flex; gap: 6px; }
+.step { border: 1px solid var(--line); background: var(--surface); color: var(--fg); border-radius: 8px; padding: 8px 14px; font-family: var(--font-display); font-weight: 500; min-width: 48px; }
+.step[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--accent-fg); }
+
+.cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 14px; }
+.card { background: var(--surface); border: 1px solid var(--line); border-top: 6px solid var(--c); border-radius: 14px; padding: 16px; display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.card .name { font-family: var(--font-display); font-weight: 600; color: var(--c); }
+.card .score { font-family: var(--font-display); font-weight: 700; font-size: 4.2rem; line-height: 1; font-variant-numeric: tabular-nums; text-align: center; padding: 6px 0; }
+.card .total { text-align: center; color: var(--muted); font-size: .9rem; margin-top: -6px; }
+.btns { display: grid; grid-template-columns: 1fr 2fr; gap: 8px; }
+.btns button { border-radius: 10px; padding: 14px 8px; font-family: var(--font-display); font-weight: 600; font-size: 1.15rem; border: 1px solid var(--line); background: var(--bg); color: var(--fg); }
+.btns .plus { background: var(--c); border-color: var(--c); color: #fff; }
+.btns button:active:not(:disabled) { transform: translateY(1px); }
+
+.rank { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; overflow: hidden; }
+.rank h2 { padding: 16px 16px 4px; }
+.rank .sub { padding: 0 16px 12px; color: var(--muted); font-size: .9rem; }
+.tablewrap { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+th, td { padding: 12px 10px; text-align: center; border-top: 1px solid var(--line); white-space: nowrap; }
+th { font-weight: 500; color: var(--muted); font-size: .85rem; }
+th:first-child, td:first-child { text-align: left; padding-left: 16px; }
+th:last-child, td:last-child { padding-right: 16px; }
+td.pos { width: 56px; font-family: var(--font-display); font-weight: 700; font-size: 1.2rem; text-align: center; padding-left: 16px; }
+td.team { text-align: left; font-family: var(--font-display); font-weight: 500; }
+td.team span { display: inline-block; width: 10px; height: 10px; border-radius: 50%; background: var(--c); margin-right: 8px; }
+td.sum { font-family: var(--font-display); font-weight: 700; font-size: 1.25rem; }
+tr.lead td.pos { color: var(--gold); }
+.bar { height: 6px; background: var(--line); }
+.bar i { display: block; height: 100%; background: var(--c); transition: width .25s; }
+
+/* Display view */
+#display { display: none; }
+body.show-display { padding-block: 0; padding-left: 0; padding-right: 0; }
+body.show-display #controller { display: none; }
+body.show-display #display { display: flex; }
+#display {
+  min-height: 100svh; flex-direction: column; justify-content: center; gap: clamp(16px, 3vw, 40px);
+  padding-block: 24px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  position: relative;
+}
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: clamp(12px, 2vw, 28px); width: 100%; max-width: 1600px; margin: 0 auto; }
+.tile { background: var(--surface); border: 1px solid var(--line); border-top: clamp(8px, 1.2vw, 16px) solid var(--c); border-radius: 20px; padding: clamp(16px, 3vw, 40px) 16px; text-align: center; min-width: 0; }
+.tile .tname { font-family: var(--font-display); font-weight: 600; color: var(--c); font-size: clamp(1.4rem, 3.2vw, 3rem); text-wrap: balance; }
+.tile .tscore { font-family: var(--font-display); font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1.05; font-size: clamp(5rem, 16vw, 14rem); transition: transform .25s; }
+.tile .tscore.pulse { transform: scale(1.08); }
+.tile .tunit { color: var(--muted); font-size: clamp(1rem, 1.8vw, 1.6rem); }
+.dispnote { text-align: center; color: var(--bad); font-size: 1.1rem; min-height: 1.6em; }
+.dispctl { position: absolute; top: max(12px, env(safe-area-inset-top, 0px)); right: max(12px, env(safe-area-inset-right, 0px)); display: flex; gap: 8px; align-items: center; flex-wrap: wrap; justify-content: flex-end; opacity: 0; transition: opacity .2s; }
+#display:hover .dispctl, .dispctl:focus-within { opacity: 1; }
+@media (hover: none) { .dispctl { opacity: 1; } }
+.notice.fin { border-left-color: var(--ok); }
+.teampanel { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; align-items: end; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 14px; }
+#fx { display: none; position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 5; }
+body.show-display #fx { display: block; }
+/* Christmas and New Year backdrop for the display view */
+body.show-display {
+  --bg: #0b2a22; --surface: rgba(255,255,255,.09); --fg: #fff8ea; --muted: #cfe0d6; --line: rgba(255,255,255,.2);
+  --accent: #ffd666; --accent-fg: #0b2a22; --gold: #ffd666; --ok: #4cc983; --bad: #ff8a90;
+  --t1: #ff7aa8; --t2: #5fe0e0; --t3: #ffb066; color-scheme: dark;
+  background:
+    radial-gradient(circle at 0% 100%, rgba(200,30,50,.38), transparent 45%),
+    radial-gradient(circle at 100% 100%, rgba(200,30,50,.38), transparent 45%),
+    radial-gradient(ellipse at 50% 0%, #1f6149 0%, #0e3a2b 45%, #07201a 100%);
+  background-attachment: fixed;
+}
+body.show-display #display { z-index: 1; padding-top: 64px; }
+#snow, .lights, .ground { display: none; position: fixed; pointer-events: none; }
+body.show-display #snow, body.show-display .lights, body.show-display .ground { display: block; }
+#snow { inset: 0; width: 100%; height: 100%; z-index: 0; }
+.lights { top: 0; left: 0; right: 0; height: 70px; z-index: 2; overflow: hidden; }
+.lights svg { display: block; }
+.bulb { animation: twinkle 2.4s ease-in-out infinite; }
+@keyframes twinkle { 0%, 100% { opacity: 1; } 50% { opacity: .35; } }
+.ground { left: 0; right: 0; bottom: 0; height: clamp(34px, 7vh, 80px); z-index: 0;
+  background:
+    radial-gradient(ellipse 28% 100% at 10% 100%, #f4f8ff 0 60%, transparent 61%),
+    radial-gradient(ellipse 32% 85% at 38% 100%, #e6eef9 0 60%, transparent 61%),
+    radial-gradient(ellipse 30% 100% at 66% 100%, #f4f8ff 0 60%, transparent 61%),
+    radial-gradient(ellipse 30% 80% at 92% 100%, #e6eef9 0 60%, transparent 61%); }
+.greet { text-align: center; font-family: var(--font-display); font-weight: 600; letter-spacing: .04em; color: var(--gold); font-size: clamp(1rem, 2.2vw, 1.8rem); text-wrap: balance; }
+@media (prefers-reduced-motion: reduce) { .bulb { animation: none; } }
+.results { width: 100%; max-width: 1100px; margin: 0 auto; display: flex; flex-direction: column; gap: clamp(10px, 1.6vw, 20px); }
+.rtitle { font-family: var(--font-display); font-weight: 700; text-align: center; font-size: clamp(1.8rem, 4.5vw, 3.6rem); margin-bottom: clamp(4px, 1vw, 16px); }
+.rrow { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: clamp(12px, 3vw, 40px); background: var(--surface); border: 1px solid var(--line); border-left: clamp(8px, 1.2vw, 16px) solid var(--c); border-radius: 20px; padding: clamp(14px, 2.2vw, 30px) clamp(16px, 3vw, 40px); min-width: 0; }
+.rpos { font-family: var(--font-display); font-weight: 700; font-size: clamp(2.6rem, 7vw, 6rem); line-height: 1; min-width: 1.1ch; text-align: center; font-variant-numeric: tabular-nums; }
+.rrow.first .rpos { color: var(--gold); }
+.rname { font-family: var(--font-display); font-weight: 600; font-size: clamp(1.4rem, 3.6vw, 3.2rem); color: var(--c); min-width: 0; overflow-wrap: anywhere; line-height: 1.2; }
+.rname small { display: block; font-family: var(--font-body); font-weight: 500; font-size: clamp(.95rem, 1.7vw, 1.5rem); color: var(--muted); }
+.rsc { font-family: var(--font-display); font-weight: 700; font-size: clamp(2.2rem, 6vw, 5rem); line-height: 1; font-variant-numeric: tabular-nums; text-align: right; }
+.rsc small { font-family: var(--font-body); font-weight: 500; font-size: clamp(.9rem, 1.6vw, 1.4rem); color: var(--muted); }
+
+@media (max-width: 520px) {
+  .card .score { font-size: 3.4rem; }
+  h1 { font-size: 1.3rem; }
+}
+@media (prefers-reduced-motion: reduce) { .bar i, .tile .tscore { transition: none; } .tile .tscore.pulse { transform: none; } }
+</style>
+
+<div id="controller">
+  <div class="wrap">
+    <div class="top">
+      <h1>ระบบนับคะแนน</h1>
+      <div class="right">
+        <span class="status" id="status"><i></i><span id="statustext">กำลังเชื่อมต่อ</span></span>
+        <button class="ghost" id="toDisplay" type="button">ดูหน้าจอแสดงผล</button>
+        <button class="ghost" data-act="rename" id="renameBtn" type="button">เปลี่ยนชื่อทีม</button>
+        <span id="finishArea"></span>
+        <span id="resetArea"></span>
+      </div>
+    </div>
+
+    <div class="notice" id="notice" hidden></div>
+    <div class="notice fin" id="finnote" hidden></div>
+
+    <section class="teampanel" id="teampanel" aria-label="เปลี่ยนชื่อทีม" hidden>
+      <div class="field"><label for="tn-t1">ชื่อทีมที่ 1</label><input id="tn-t1" data-tid="t1" type="text" maxlength="30"></div>
+      <div class="field"><label for="tn-t2">ชื่อทีมที่ 2</label><input id="tn-t2" data-tid="t2" type="text" maxlength="30"></div>
+      <div class="field"><label for="tn-t3">ชื่อทีมที่ 3</label><input id="tn-t3" data-tid="t3" type="text" maxlength="30"></div>
+      <button class="ghost" data-act="rename-done" type="button">เสร็จ</button>
+    </section>
+
+    <div class="tabs" role="tablist" id="tabs"></div>
+
+    <div class="gamehead">
+      <div class="field" style="flex:1 1 200px">
+        <label for="gname">ชื่อเกมนี้</label>
+        <input id="gname" type="text" maxlength="40">
+      </div>
+      <div class="field">
+        <label id="steplabel">คะแนนที่กดบวกต่อครั้ง</label>
+        <div class="steps" id="steps" role="group" aria-labelledby="steplabel"></div>
+      </div>
+    </div>
+
+    <div class="cards" id="cards"></div>
+
+    <section class="rank" aria-live="polite">
+      <h2>อันดับรวม</h2>
+      <div class="sub" id="ranksub"></div>
+      <div class="tablewrap"><table id="table"></table></div>
+    </section>
+
+    <p class="hint">หน้าจอที่ใช้โชว์: เปิดลิงก์ของแอปนี้แล้วต่อท้ายด้วย <code>#display</code> จะเห็นเฉพาะคะแนนรวมของแต่ละทีม และอัปเดตเองเมื่อกดคะแนนที่หน้านี้</p>
+  </div>
+</div>
+
+<canvas id="snow" aria-hidden="true"></canvas>
+<div class="lights" id="lights" aria-hidden="true"></div>
+<div class="ground" aria-hidden="true"></div>
+
+<div id="display">
+  <div class="greet">สุขสันต์วันคริสต์มาส และสวัสดีปีใหม่</div>
+  <div class="dispctl"><span id="dispFinish"></span><button class="ghost" id="toController" type="button">กลับหน้าผู้ควบคุม</button></div>
+  <div class="tiles" id="tiles" aria-live="polite"></div>
+  <div class="results" id="results" aria-live="polite" hidden></div>
+  <canvas id="fx" aria-hidden="true"></canvas>
+  <div class="dispnote" id="dispnote"></div>
+</div>
+
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script>
+(function () {
+  var TEAMS = [
+    { id: "t1", name: "ทีม 1", color: "var(--t1)" },
+    { id: "t2", name: "ทีม 2", color: "var(--t2)" },
+    { id: "t3", name: "ทีม 3", color: "var(--t3)" }
+  ];
+  var DEFAULT_TEAMS = ["ทีม 1", "ทีม 2", "ทีม 3"];
+  var teamTimer = null;
+  var DEFAULT_NAMES = ["ม้วนทิชชู่สู่ชัยชนะ", "พัดปลาพาโชค", "ชูสีตามสั่ง"];
+  var $ = function (id) { return document.getElementById(id); };
+  function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
+
+  // Shared state (synced through db) and per-viewer state (this device only).
+  var S = { teamNames: DEFAULT_TEAMS.slice(), names: ["ม้วนทิชชู่สู่ชัยชนะ", "พัดปลาพาโชค", "ชูสีตามสั่ง"], scores: { t1: [0,0,0], t2: [0,0,0], t3: [0,0,0] }, finished: false };
+  var V = { game: 0, step: 1 };
+  try {
+    var rv = localStorage.getItem("scoreboard-view");
+    if (rv) { var pv = JSON.parse(rv); if (pv && pv.game >= 0 && pv.game <= 3) V.game = pv.game; if (pv && [1,5,10].indexOf(pv.step) >= 0) V.step = pv.step; }
+  } catch (e) {}
+  function saveView() { try { localStorage.setItem("scoreboard-view", JSON.stringify(V)); } catch (e) {} }
+
+  var localMode = false, ref = null, loaded = false, exists = false, readOnly = false, failed = false;
+  var pending = null, inflight = false, confirming = false, nameTimer = null;
+
+  function norm(d) {
+    var out = { names: S.names.slice(), teamNames: DEFAULT_TEAMS.slice(), scores: { t1: [0,0,0], t2: [0,0,0], t3: [0,0,0] }, finished: false };
+    if (!d) return out;
+    out.finished = d.finished === true;
+    if (Array.isArray(d.teamNames)) for (var j = 0; j < 3; j++) if (typeof d.teamNames[j] === "string" && d.teamNames[j].trim()) out.teamNames[j] = d.teamNames[j].slice(0, 30);
+    if (Array.isArray(d.names)) for (var i = 0; i < 3; i++) if (typeof d.names[i] === "string" && d.names[i]) out.names[i] = d.names[i].slice(0, 40);
+    if (d.scores) TEAMS.forEach(function (t) {
+      var a = d.scores[t.id];
+      if (Array.isArray(a)) for (var i = 0; i < 3; i++) { var n = Number(a[i]); out.scores[t.id][i] = isFinite(n) ? Math.max(0, Math.round(n)) : 0; }
+    });
+    return out;
+  }
+  function total(t) { return S.scores[t].reduce(function (a, b) { return a + b; }, 0); }
+
+  /* Without a signed-in viewer there is no shared store. This stand-in keeps the same board in this browser's storage and follows changes made in other windows of the same browser. */
+  function localRef() {
+    var KEY = "scoreboard-local-v1", subs = [], mem = null;
+    function read() { try { var r = localStorage.getItem(KEY); return r ? JSON.parse(r) : mem; } catch (e) { return mem; } }
+    function write(d) { mem = d; try { localStorage.setItem(KEY, JSON.stringify(d)); } catch (e) {} }
+    function snap() { var d = read(); return { exists: !!d, data: function () { return d; }, metadata: { fromCache: false } }; }
+    function emit() { subs.forEach(function (cb) { cb(snap()); }); }
+    window.addEventListener("storage", function (e) { if (e.key === KEY) emit(); });
+    return {
+      onSnapshot: function (next) { subs.push(next); setTimeout(function () { next(snap()); }, 0); return function () {}; },
+      set: function (d) { write(d); emit(); return Promise.resolve(); },
+      update: function (p) {
+        var d = read() || {};
+        Object.keys(p).forEach(function (k) { d[k] = k === "scores" ? Object.assign({}, d.scores || {}, p.scores) : p[k]; });
+        write(d); emit(); return Promise.resolve();
+      }
+    };
+  }
+  function okText() { return localMode ? "โหมดเครื่องเดียว" : "ซิงค์แล้ว"; }
+
+  /* ---------- sync ---------- */
+  function setStatus(kind, text) {
+    var el = $("status"); el.className = "status " + kind; $("statustext").textContent = text;
+  }
+  function canWrite() { return loaded && !readOnly && !failed; }
+  function canScore() { return canWrite() && !S.finished; }
+
+  function push(patch) {
+    if (!pending) pending = {};
+    if (patch.names) pending.names = patch.names;
+    if (patch.teamNames) pending.teamNames = patch.teamNames;
+    if (typeof patch.finished === "boolean") pending.finished = patch.finished;
+    if (patch.scores) { pending.scores = pending.scores || {}; Object.keys(patch.scores).forEach(function (k) { pending.scores[k] = patch.scores[k]; }); }
+    flush();
+  }
+  function fullState() { return { names: S.names.slice(), teamNames: S.teamNames.slice(), scores: { t1: S.scores.t1.slice(), t2: S.scores.t2.slice(), t3: S.scores.t3.slice() }, finished: S.finished === true }; }
+  function flush() {
+    if (inflight || !pending || !ref) return;
+    inflight = true;
+    var patch = pending; pending = null;
+    var job = exists ? ref.update(patch) : ref.set(fullState());
+    job.then(function () { exists = true; setStatus("ok", okText()); })
+      .catch(function (e) {
+        if (e && e.code === "invalid_argument") { readOnly = true; showNotice("บัญชีนี้ไม่มีสิทธิ์แก้คะแนน ขอสิทธิ์ผู้ร่วมแก้ไขจากเจ้าของแอป"); }
+        else { setStatus("bad", "บันทึกไม่สำเร็จ"); showNotice("บันทึกคะแนนล่าสุดไม่สำเร็จ ตรวจอินเทอร์เน็ตแล้วลองกดอีกครั้ง"); }
+        renderAll();
+      })
+      .then(function () { inflight = false; if (pending) flush(); });
+  }
+  function showNotice(t) { var n = $("notice"); n.hidden = !t; n.textContent = t || ""; }
+
+  function onData(snap) {
+    if (snap.metadata && snap.metadata.fromCache && !loaded) return;
+    var first = !loaded;
+    loaded = true; exists = snap.exists;
+    setStatus("ok", okText());
+    $("dispnote").textContent = "";
+    if (pending || inflight) { if (first) renderAll(); return; }
+    var before = JSON.stringify(S);
+    S = norm(snap.exists ? snap.data() : null);
+    if (first || JSON.stringify(S) !== before) renderAll(true);
+  }
+  function onErr(e) {
+    failed = true; setStatus("bad", "ไม่ได้เชื่อมต่อ");
+    $("dispnote").textContent = "ไม่ได้เชื่อมต่อ คะแนนที่เห็นอาจไม่ใช่ล่าสุด";
+    showNotice("ไม่ได้เชื่อมต่อกับที่เก็บคะแนน รีเฟรชหน้านี้เพื่อลองใหม่");
+    renderAll();
+  }
+
+  /* ---------- controller view ---------- */
+  function renderTabs() {
+    var h = "";
+    for (var i = 0; i < 3; i++) h += '<button class="tab" role="tab" data-game="' + i + '" aria-selected="' + (V.game === i) + '">' + esc(S.names[i]) + "</button>";
+    h += '<button class="tab" role="tab" data-game="3" aria-selected="' + (V.game === 3) + '">สรุป</button>';
+    $("tabs").innerHTML = h;
+  }
+  function renderSteps() {
+    $("steps").innerHTML = [1, 5, 10].map(function (n) {
+      return '<button class="step" data-step="' + n + '" aria-pressed="' + (V.step === n) + '">+' + n + "</button>";
+    }).join("");
+  }
+  function renderCards() {
+    var g = V.game, show = g < 3;
+    document.querySelector(".gamehead").hidden = !show;
+    $("cards").hidden = !show;
+    if (!show) return;
+    if (document.activeElement !== $("gname")) $("gname").value = S.names[g];
+    $("gname").disabled = !canWrite();
+    var dis = canScore() ? "" : " disabled";
+    $("cards").innerHTML = TEAMS.map(function (t) {
+      return '<div class="card" style="--c:' + t.color + '">' +
+        '<div class="name">' + esc(t.name) + "</div>" +
+        '<div class="score">' + S.scores[t.id][g] + "</div>" +
+        '<div class="total">รวมทุกเกม <b>' + total(t.id) + "</b></div>" +
+        '<div class="btns">' +
+        '<button data-team="' + t.id + '" data-d="-1"' + dis + ' aria-label="ลบ 1 คะแนน ' + esc(t.name) + '">−1</button>' +
+        '<button class="plus" data-team="' + t.id + '" data-d="' + V.step + '"' + dis + ' aria-label="บวก ' + V.step + ' คะแนน ' + esc(t.name) + '">+' + V.step + "</button>" +
+        "</div></div>";
+    }).join("");
+  }
+  function ranks() {
+    var rows = TEAMS.map(function (t) { return { t: t, sum: total(t.id) }; });
+    rows.sort(function (a, b) { return b.sum - a.sum; });
+    var pos = 0, prev = null;
+    rows.forEach(function (r, i) { if (r.sum !== prev) { pos = i + 1; prev = r.sum; } r.pos = pos; });
+    return rows;
+  }
+  function renderTable() {
+    var rows = ranks();
+    var max = Math.max.apply(null, rows.map(function (r) { return r.sum; })) || 1;
+    var any = rows.some(function (r) { return r.sum !== 0; });
+    var head = "<tr><th>#</th><th>ทีม</th>" + [0,1,2].map(function (i) { return "<th>" + esc(S.names[i]) + "</th>"; }).join("") + "<th>รวม</th></tr>";
+    var body = rows.map(function (r) {
+      var lead = any && r.pos === 1;
+      var w = Math.max(0, Math.round(r.sum / max * 100));
+      return '<tr class="' + (lead ? "lead" : "") + '" style="--c:' + r.t.color + '">' +
+        '<td class="pos">' + (any ? r.pos : "–") + "</td>" +
+        '<td class="team"><span></span>' + esc(r.t.name) + "</td>" +
+        S.scores[r.t.id].map(function (v) { return "<td>" + v + "</td>"; }).join("") +
+        '<td class="sum">' + r.sum + "</td></tr>" +
+        '<tr style="--c:' + r.t.color + '"><td colspan="6" style="padding:0;border:0"><div class="bar"><i style="width:' + w + '%"></i></div></td></tr>';
+    }).join("");
+    $("table").innerHTML = head + body;
+    var lead = rows.filter(function (r) { return r.pos === 1; });
+    $("ranksub").textContent = !any ? "ยังไม่มีคะแนน กดบวกคะแนนในแต่ละเกมได้เลย" :
+      (lead.length > 1 ? "เสมอกันที่อันดับ 1: " : "นำอยู่: ") + lead.map(function (r) { return r.t.name; }).join(", ") + " (" + lead[0].sum + " คะแนน)";
+  }
+  function renderReset() {
+    var dis = canWrite() ? "" : " disabled";
+    $("resetArea").innerHTML = confirming
+      ? '<span class="confirm"><span>ล้างคะแนนทั้งหมด?</span><button class="ghost danger" id="yes" type="button">ล้างเลย</button><button class="ghost" id="no" type="button">ยกเลิก</button></span>'
+      : '<button class="ghost" id="reset" type="button"' + dis + '>ล้างคะแนน</button>';
+  }
+
+  /* ---------- display view ---------- */
+  var lastShown = {};
+  /* falling snow and string lights behind the display view */
+  var snow = { c: null, ctx: null, flakes: [], raf: 0, last: 0, w: 0, h: 0 };
+  function snowSize() {
+    snow.c = snow.c || $("snow"); snow.ctx = snow.ctx || snow.c.getContext("2d");
+    var dpr = Math.min(window.devicePixelRatio || 1, 2);
+    snow.w = window.innerWidth; snow.h = window.innerHeight;
+    snow.c.width = Math.round(snow.w * dpr); snow.c.height = Math.round(snow.h * dpr);
+    snow.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    var n = Math.max(40, Math.min(220, Math.round(snow.w * snow.h / 9000)));
+    snow.flakes = [];
+    for (var i = 0; i < n; i++) snow.flakes.push({ x: Math.random() * snow.w, y: Math.random() * snow.h, r: 1 + Math.random() * 2.6, v: 0.4 + Math.random() * 1.1, ph: Math.random() * 6.28, dr: 0.3 + Math.random() * 0.6 });
+  }
+  function snowDraw(step) {
+    var ctx = snow.ctx;
+    ctx.clearRect(0, 0, snow.w, snow.h);
+    ctx.fillStyle = "rgba(255,255,255,.85)";
+    snow.flakes.forEach(function (f) {
+      if (step) { f.y += f.v * step; f.x += Math.sin(f.ph + f.y * 0.012) * f.dr * step; if (f.y > snow.h + 4) { f.y = -4; f.x = Math.random() * snow.w; } if (f.x > snow.w + 4) f.x = -4; if (f.x < -4) f.x = snow.w + 4; }
+      ctx.beginPath(); ctx.arc(f.x, f.y, f.r, 0, 6.2832); ctx.fill();
+    });
+  }
+  function snowLoop(now) {
+    snow.raf = requestAnimationFrame(snowLoop);
+    var dt = Math.min((now - (snow.last || now)) / 16.7, 3);
+    snow.last = now;
+    snowDraw(dt);
+  }
+  function snowStart() {
+    snowSize();
+    if (snow.raf) cancelAnimationFrame(snow.raf);
+    snow.raf = 0;
+    if (reduceMotion) { snowDraw(0); return; }
+    snow.last = 0; snow.raf = requestAnimationFrame(snowLoop);
+  }
+  function snowStop() { if (snow.raf) cancelAnimationFrame(snow.raf); snow.raf = 0; }
+  function buildLights() {
+    var w = window.innerWidth, step = Math.max(34, Math.round(w / 32)), seg = step * 4;
+    var colors = ["#ff3b4e", "#ffd666", "#3ddc84", "#4cc3ff"];
+    var path = "M0 6", bulbs = "", x, i;
+    for (x = 0; x < w + seg; x += seg) path += " Q" + (x + seg / 2) + " 38 " + (x + seg) + " 6";
+    for (x = step / 2, i = 0; x < w; x += step, i++) {
+      var t = (x % seg) / seg, y = 6 + 64 * t * (1 - t), c = colors[i % 4];
+      bulbs += '<g class="bulb" style="animation-delay:' + ((i % 5) * 0.45).toFixed(2) + 's"><line x1="' + x.toFixed(1) + '" y1="' + y.toFixed(1) + '" x2="' + x.toFixed(1) + '" y2="' + (y + 4).toFixed(1) + '" stroke="rgba(255,255,255,.45)" stroke-width="2"/>' +
+        '<circle cx="' + x.toFixed(1) + '" cy="' + (y + 13).toFixed(1) + '" r="12" fill="' + c + '" opacity=".22"/>' +
+        '<ellipse cx="' + x.toFixed(1) + '" cy="' + (y + 12).toFixed(1) + '" rx="5" ry="7.5" fill="' + c + '"/></g>';
+    }
+    $("lights").innerHTML = '<svg width="' + w + '" height="70" viewBox="0 0 ' + w + ' 70"><path d="' + path + '" fill="none" stroke="rgba(255,255,255,.4)" stroke-width="2"/>' + bulbs + "</svg>";
+  }
+  window.addEventListener("resize", function () { if (document.body.classList.contains("show-display")) { buildLights(); snowStart(); } });
+
+  /* fireworks on the display view when the competition is finished */
+  var wasFinished = false;
+  var fx = { c: null, ctx: null, parts: [], rockets: [], raf: 0, until: 0, last: 0, w: 0, h: 0, dpr: 1 };
+  var reduceMotion = !!(window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches);
+  function fxSize() {
+    fx.c = fx.c || $("fx"); fx.ctx = fx.ctx || fx.c.getContext("2d");
+    fx.dpr = Math.min(window.devicePixelRatio || 1, 2);
+    fx.w = window.innerWidth; fx.h = window.innerHeight;
+    fx.c.width = Math.round(fx.w * fx.dpr); fx.c.height = Math.round(fx.h * fx.dpr);
+    fx.ctx.setTransform(fx.dpr, 0, 0, fx.dpr, 0, 0);
+  }
+  function fxLaunch() {
+    fx.rockets.push({ x: fx.w * (0.12 + Math.random() * 0.76), y: fx.h + 10, ty: fx.h * (0.12 + Math.random() * 0.33), v: fx.h * (0.011 + Math.random() * 0.006), hue: Math.random() * 360 });
+  }
+  function fxBurst(x, y, hue) {
+    var k = Math.max(fx.h / 800, 0.6), n = 70 + Math.floor(Math.random() * 40);
+    for (var i = 0; i < n; i++) {
+      var a = Math.random() * Math.PI * 2, s = (1 + Math.random() * 5) * k;
+      fx.parts.push({ x: x, y: y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, life: 1, decay: 0.007 + Math.random() * 0.01, hue: hue + Math.random() * 40 - 20, size: (1.4 + Math.random() * 1.6) * Math.max(k, 0.8) });
+    }
+  }
+  function fxLoop(now) {
+    fx.raf = requestAnimationFrame(fxLoop);
+    var ctx = fx.ctx, dt = Math.min((now - (fx.last || now)) / 16.7, 3);
+    fx.last = now;
+    ctx.globalCompositeOperation = "destination-out";
+    ctx.fillStyle = "rgba(0,0,0,0.22)";
+    ctx.fillRect(0, 0, fx.w, fx.h);
+    ctx.globalCompositeOperation = "source-over";
+    if (now < fx.until && Math.random() < 0.05 * dt) fxLaunch();
+    fx.rockets = fx.rockets.filter(function (r) {
+      r.y -= r.v * dt;
+      ctx.globalAlpha = 1; ctx.fillStyle = "hsl(" + r.hue + ",95%,60%)";
+      ctx.beginPath(); ctx.arc(r.x, r.y, 2.2, 0, 6.2832); ctx.fill();
+      if (r.y <= r.ty) { fxBurst(r.x, r.y, r.hue); return false; }
+      return true;
+    });
+    fx.parts = fx.parts.filter(function (p) {
+      p.vx *= 0.98; p.vy = p.vy * 0.98 + 0.05 * dt;
+      p.x += p.vx * dt; p.y += p.vy * dt; p.life -= p.decay * dt;
+      if (p.life <= 0) return false;
+      ctx.globalAlpha = Math.max(p.life, 0); ctx.fillStyle = "hsl(" + p.hue + ",95%,58%)";
+      ctx.beginPath(); ctx.arc(p.x, p.y, p.size, 0, 6.2832); ctx.fill();
+      return true;
+    });
+    ctx.globalAlpha = 1;
+    if (now >= fx.until && !fx.rockets.length && !fx.parts.length) fxStop();
+  }
+  function fxStart(ms) {
+    if (reduceMotion) return;
+    fxSize();
+    fx.until = performance.now() + ms;
+    fxLaunch(); fxLaunch(); fxLaunch();
+    if (!fx.raf) { fx.last = 0; fx.raf = requestAnimationFrame(fxLoop); }
+  }
+  function fxStop() {
+    if (fx.raf) cancelAnimationFrame(fx.raf);
+    fx.raf = 0; fx.parts = []; fx.rockets = [];
+    if (fx.ctx) fx.ctx.clearRect(0, 0, fx.w, fx.h);
+  }
+  window.addEventListener("resize", function () { if (fx.raf) fxSize(); });
+  document.addEventListener("click", function (e) {
+    if (document.body.classList.contains("show-display") && S.finished && !e.target.closest("button")) fxStart(6000);
+  });
+
+  var RANK_LABEL = ["", "ชนะเลิศ", "รองชนะเลิศอันดับ 1", "รองชนะเลิศอันดับ 2"];
+  function renderResults() {
+    var rows = ranks();
+    $("results").innerHTML = '<div class="rtitle">สรุปผลการแข่งขัน</div>' + rows.map(function (r) {
+      var tie = rows.filter(function (x) { return x.pos === r.pos; }).length > 1;
+      var label = tie ? "เสมอ อันดับ " + r.pos : RANK_LABEL[r.pos];
+      return '<div class="rrow' + (r.pos === 1 ? " first" : "") + '" style="--c:' + r.t.color + '"><div class="rpos">' + r.pos + '</div><div class="rname">' + esc(r.t.name) + "<small>" + label + '</small></div><div class="rsc">' + r.sum + "<small> คะแนน</small></div></div>";
+    }).join("");
+  }
+  function renderDisplay() {
+    $("tiles").hidden = S.finished;
+    $("results").hidden = !S.finished;
+    if (S.finished) renderResults();
+    if (S.finished && !wasFinished && document.body.classList.contains("show-display")) fxStart(10000);
+    if (!S.finished) fxStop();
+    wasFinished = S.finished;
+    var box = $("tiles");
+    if (!box.firstChild) {
+      box.innerHTML = TEAMS.map(function (t) {
+        return '<div class="tile" style="--c:' + t.color + '"><div class="tname" id="dn-' + t.id + '"></div><div class="tscore" id="ds-' + t.id + '">0</div><div class="tunit">คะแนน</div></div>';
+      }).join("");
+    }
+    TEAMS.forEach(function (t) {
+      $("dn-" + t.id).textContent = t.name;
+      var el = $("ds-" + t.id), v = total(t.id);
+      if (lastShown[t.id] !== v) {
+        el.textContent = v;
+        if (lastShown[t.id] !== undefined) { el.classList.add("pulse"); setTimeout(function () { el.classList.remove("pulse"); }, 300); }
+        lastShown[t.id] = v;
+      }
+    });
+  }
+
+  function renderTeamPanel() {
+    var dis = !canWrite();
+    TEAMS.forEach(function (t, i) {
+      var inp = $("tn-" + t.id);
+      if (document.activeElement !== inp) inp.value = S.teamNames[i];
+      inp.disabled = dis;
+    });
+    $("renameBtn").disabled = dis;
+  }
+  var finConfirm = false;
+  function finHtml() {
+    var dis = canWrite() ? "" : " disabled";
+    if (S.finished) return '<button class="ghost" data-act="reopen" type="button"' + dis + '>เปิดแข่งต่อ</button>';
+    if (finConfirm) return '<span class="confirm"><span>จบการแข่งขันและโชว์สรุป?</span><button class="ghost danger" data-act="fin-yes" type="button">จบเลย</button><button class="ghost" data-act="fin-no" type="button">ยกเลิก</button></span>';
+    return '<button class="ghost" data-act="finish" type="button"' + dis + '>จบการแข่งขัน</button>';
+  }
+  function renderFinish() {
+    $("finishArea").innerHTML = finHtml();
+    $("dispFinish").innerHTML = canWrite() ? finHtml() : "";
+    var n = $("finnote");
+    n.hidden = !S.finished;
+    n.textContent = S.finished ? "จบการแข่งขันแล้ว หน้าจอแสดงผลกำลังโชว์สรุปอันดับ กด “เปิดแข่งต่อ” ถ้าต้องการแก้คะแนน" : "";
+  }
+  function handleAct(act) {
+    if (act === "rename") { var tp = $("teampanel"); tp.hidden = !tp.hidden; renderTeamPanel(); }
+    else if (act === "rename-done") { $("teampanel").hidden = true; }
+    else if (act === "finish") { finConfirm = true; renderFinish(); }
+    else if (act === "fin-no") { finConfirm = false; renderFinish(); }
+    else if (act === "fin-yes") {
+      finConfirm = false;
+      if (!canWrite()) { renderFinish(); return; }
+      S.finished = true; renderAll(); push({ finished: true });
+    } else if (act === "reopen") {
+      if (!canWrite()) return;
+      S.finished = false; renderAll(); push({ finished: false });
+    }
+  }
+  function renderAll() {
+    TEAMS.forEach(function (t, i) { t.name = S.teamNames[i]; });
+    renderTabs(); renderSteps(); renderCards(); renderTable(); renderReset(); renderFinish(); renderDisplay(); renderTeamPanel();
+  }
+
+  function applyRoute() {
+    var d = location.hash === "#display";
+    document.body.classList.toggle("show-display", d);
+    if (d) { buildLights(); snowStart(); } else snowStop();
+    if (d && S.finished) fxStart(8000);
+    if (!d) fxStop();
+  }
+
+  /* ---------- events ---------- */
+  document.addEventListener("click", function (e) {
+    var b = e.target.closest("button");
+    if (!b) return;
+    if (b.id === "toDisplay") { location.hash = "display"; return; }
+    if (b.id === "toController") { location.hash = ""; return; }
+    if (b.dataset.act) { handleAct(b.dataset.act); return; }
+    if (b.dataset.game !== undefined) { V.game = +b.dataset.game; saveView(); renderAll(); return; }
+    if (b.dataset.step) { V.step = +b.dataset.step; saveView(); renderSteps(); renderCards(); return; }
+    if (b.dataset.team) {
+      if (!canScore()) return;
+      var id = b.dataset.team, arr = S.scores[id].slice();
+      arr[V.game] = Math.max(0, arr[V.game] + (+b.dataset.d));
+      S.scores[id] = arr;
+      var p = { scores: {} }; p.scores[id] = arr;
+      renderAll(); push(p);
+      return;
+    }
+    if (b.id === "reset") { confirming = true; renderReset(); }
+    else if (b.id === "no") { confirming = false; renderReset(); }
+    else if (b.id === "yes") {
+      confirming = false;
+      if (!canWrite()) return;
+      S.scores = { t1: [0,0,0], t2: [0,0,0], t3: [0,0,0] };
+      S.finished = false;
+      renderAll();
+      push({ scores: { t1: [0,0,0], t2: [0,0,0], t3: [0,0,0] }, finished: false });
+    }
+  });
+  $("gname").addEventListener("input", function (e) {
+    if (V.game > 2 || !canWrite()) return;
+    var names = S.names.slice();
+    names[V.game] = e.target.value.trim() ? e.target.value.slice(0, 40) : DEFAULT_NAMES[V.game];
+    S.names = names;
+    renderTabs(); renderTable();
+    clearTimeout(nameTimer);
+    nameTimer = setTimeout(function () { push({ names: S.names.slice() }); }, 500);
+  });
+  $("teampanel").addEventListener("input", function (e) {
+    var id = e.target.dataset && e.target.dataset.tid;
+    if (!id || !canWrite()) return;
+    var i = ["t1", "t2", "t3"].indexOf(id);
+    var v = e.target.value.trim() ? e.target.value.slice(0, 30) : DEFAULT_TEAMS[i];
+    var tn = S.teamNames.slice(); tn[i] = v; S.teamNames = tn;
+    TEAMS[i].name = v;
+    renderCards(); renderTable(); renderDisplay();
+    clearTimeout(teamTimer);
+    teamTimer = setTimeout(function () { push({ teamNames: S.teamNames.slice() }); }, 500);
+  });
+  window.addEventListener("hashchange", applyRoute);
+  document.addEventListener("keydown", function (e) { if (e.key === "Escape" && location.hash === "#display") location.hash = ""; });
+
+  /* ---------- start ---------- */
+  applyRoute();
+  renderAll();
+  setStatus("", "กำลังเชื่อมต่อ");
+  var loadTimer = setTimeout(function () {
+    if (!loaded && !failed) {
+      setStatus("bad", "ยังเชื่อมต่อไม่ได้");
+      $("dispnote").textContent = "ยังเชื่อมต่อไม่ได้ คะแนนที่เห็นอาจไม่ใช่ล่าสุด";
+      showNotice("ยังเชื่อมต่อกับที่เก็บคะแนนไม่ได้ ปุ่มกดคะแนนจะเปิดเมื่อเชื่อมต่อสำเร็จ");
+    }
+  }, 10000);
+
+    var firebaseConfig = {
+    apiKey: "AIzaSyDAlpXScYgQ2tW9icplCDD_8VKMBXffLEc",
+    authDomain: "game-cf51e.firebaseapp.com",
+    projectId: "game-cf51e",
+    storageBucket: "game-cf51e.firebasestorage.app",
+    messagingSenderId: "959937660447",
+    appId: "1:959937660447:web:9899aec8024b41df16f72a"
+  };
+  try {
+    firebase.initializeApp(firebaseConfig);
+    var doc = firebase.firestore().doc("board/main");
+    ref = {
+      onSnapshot: function (next, err) { return doc.onSnapshot({ includeMetadataChanges: true }, next, err); },
+      set: function (d) { return doc.set(d); },
+      update: function (p) { return doc.set(p, { merge: true }); }
+    };
+    ref.onSnapshot(function (snap) { clearTimeout(loadTimer); onData(snap); },
+                   function (e) { clearTimeout(loadTimer); onErr(e); });
+  } catch (e) { clearTimeout(loadTimer); onErr(e); }
+})();
+</script>
+
+</body>
+</html>
