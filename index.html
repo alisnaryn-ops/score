@@ -754,5 +754,47 @@ body.show-display .dispctl .danger {
 }
 body.show-display .dispctl .confirm { color: #fff; }
 </style>
+
+  <style>
+body:not(.show-display) {
+  background:
+    radial-gradient(circle, rgba(255,255,255,.7) 2px, transparent 3px) 0 0 / 90px 90px,
+    radial-gradient(circle, rgba(255,255,255,.4) 1.5px, transparent 2.5px) 45px 30px / 70px 70px,
+    radial-gradient(circle at 0% 100%, rgba(200,30,50,.6), transparent 45%),
+    radial-gradient(circle at 100% 0%, rgba(200,30,50,.6), transparent 45%),
+    #0e3a2b;
+  background-attachment: fixed;
+  min-height: 100vh;
+}
+#controller h1 { color: #ffd666; }
+#controller h1::before { content: "🎄 "; }
+#controller h1::after { content: " 🎉"; }
+#controller .wrap::before {
+  content: "สุขสันต์วันคริสต์มาส และสวัสดีปีใหม่";
+  text-align: center;
+  color: #fff8ea;
+  font: 600 1.1rem var(--font-display);
+}
+#controller .status,
+#controller .hint,
+#controller .field label { color: #fff8ea; }
+#controller .hint code { color: #0e3a2b; background: #ffd666; }
+#controller .top .ghost:not(.danger) {
+  background: #ffd666;
+  border-color: #fff3c4;
+  color: #2a1a00;
+  font-weight: 700;
+}
+#controller .top .confirm { color: #fff8ea; }
+#controller::before {
+  content: "🔴 🟡 🟢 🔵 🔴 🟡 🟢 🔵 🔴 🟡 🟢 🔵";
+  display: block;
+  text-align: center;
+  white-space: nowrap;
+  overflow: hidden;
+  font-size: .8rem;
+  margin-bottom: 8px;
+}
+</style>
 </body>
 </html>
