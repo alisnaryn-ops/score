@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="th">
+<html lang="th" data-theme="light">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
@@ -178,6 +178,77 @@ body.show-display #snow, body.show-display .lights, body.show-display .ground { 
   h1 { font-size: 1.3rem; }
 }
 @media (prefers-reduced-motion: reduce) { .bar i, .tile .tscore { transition: none; } .tile .tscore.pulse { transform: none; } }
+
+/* ---- layout: menu + touch ---- */
+button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+.btns button, .step, .tab { user-select: none; -webkit-user-select: none; }
+.top .right > .menu { display: contents; }
+.menubtn { display: none; }
+.tshort { display: none; }
+
+/* ---- phones ---- */
+@media (max-width: 600px) {
+  body { padding-block: 12px 28px; }
+  .wrap { gap: 12px; }
+  h1 { font-size: 1.25rem; }
+  .top { flex-direction: column; align-items: stretch; gap: 6px; }
+  .top .right { width: 100%; gap: 8px; }
+  .menubtn { display: inline-block; margin-left: auto; padding: 10px 16px; }
+  .top .right > .menu { display: none; flex-basis: 100%; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .top .right > .menu.open { display: grid; }
+  .menu .ghost { width: 100%; min-height: 46px; }
+  .menu > span { display: contents; }
+  .menu > span > .ghost, .menu > span > .confirm { grid-column: auto; }
+  .menu .confirm { grid-column: 1 / -1; }
+  #unlock { min-height: 44px; }
+
+  .tabs { gap: 4px; padding: 4px; }
+  .tab { min-height: 48px; padding: 8px 2px; font-size: .95rem; }
+  .tfull { display: none; }
+  .tshort { display: inline; }
+
+  .gamehead { gap: 10px; }
+  .gamehead .field { flex: 1 1 100% !important; }
+  .field input { padding: 10px 12px; }
+  .steps { width: 100%; }
+  .step { flex: 1; min-height: 48px; font-size: 1.05rem; }
+
+  .cards { grid-template-columns: 1fr; gap: 10px; }
+  .card { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "name btns" "score btns" "total btns"; column-gap: 10px; row-gap: 0; align-items: center; padding: 10px 12px 12px; border-top-width: 5px; border-radius: 14px; }
+  .card .name { grid-area: name; font-size: 1.05rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .card .score { grid-area: score; font-size: 3.4rem; text-align: left; padding: 0; }
+  .card .total { grid-area: total; text-align: left; margin: 0; font-size: .85rem; }
+  .btns { grid-area: btns; display: flex; gap: 8px; }
+  .btns button { min-height: 72px; padding: 0; border-radius: 12px; }
+  .btns button:first-child { width: 58px; font-size: 1.1rem; }
+  .btns .plus { width: 96px; font-size: 1.5rem; }
+
+  .rank h2 { padding: 12px 12px 2px; }
+  .rank .sub { padding: 0 12px 8px; }
+  th, td { padding: 9px 5px; font-size: .9rem; }
+  th { white-space: normal; font-size: .72rem; line-height: 1.2; min-width: 52px; }
+  th:first-child, td:first-child { padding-left: 10px; }
+  th:last-child, td:last-child { padding-right: 10px; }
+  td.pos { width: 36px; font-size: 1.05rem; padding-left: 10px; }
+  td.sum { font-size: 1.1rem; }
+  .hint { display: none; }
+}
+
+/* ---- per-game screen switch ---- */
+.screenbar { display: flex; align-items: center; gap: 8px 12px; flex-wrap: wrap; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; }
+.sblabel { font-family: var(--font-display); font-weight: 600; }
+.sbbtns { display: flex; gap: 6px; margin-left: auto; }
+.sbbtn { border: 1px solid var(--line); background: var(--bg); color: var(--fg); border-radius: 8px; padding: 9px 14px; min-height: 44px; font-family: var(--font-display); font-weight: 500; }
+.sbbtn[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--accent-fg); }
+.sbnow { flex-basis: 100%; color: var(--muted); font-size: .85rem; }
+.gtitle { text-align: center; font-family: var(--font-display); font-weight: 700; color: var(--fg); font-size: clamp(1.8rem, 5vw, 4rem); line-height: 1.15; text-wrap: balance; }
+.gtitle small { display: block; font-family: var(--font-body); font-weight: 500; color: var(--gold); font-size: clamp(1rem, 2vw, 1.7rem); letter-spacing: .04em; }
+@media (max-width: 600px) {
+  .screenbar { gap: 4px 10px; flex-wrap: wrap; padding: 8px 10px; }
+  .sblabel { flex: 0 0 auto; }
+  .sbbtns { margin-left: 0; flex: 1 1 0; min-width: 0; }
+  .sbbtn { flex: 1; padding: 8px 6px; white-space: nowrap; }
+}
 </style>
 
 <div id="controller">
@@ -186,11 +257,15 @@ body.show-display #snow, body.show-display .lights, body.show-display .ground { 
       <h1>ระบบนับคะแนน</h1>
       <div class="right">
         <span class="status" id="status"><i></i><span id="statustext">กำลังเชื่อมต่อ</span></span>
-        <button class="ghost" id="unlock" type="button" hidden>ใส่รหัสเพื่อกดคะแนน</button>
-        <button class="ghost" id="toDisplay" type="button">ดูหน้าจอแสดงผล</button>
-        <button class="ghost" data-act="rename" id="renameBtn" type="button">เปลี่ยนชื่อทีม</button>
-        <span id="finishArea"></span>
-        <span id="resetArea"></span>
+        <button class="ghost" id="unlock" type="button" hidden>🔒 ใส่รหัส</button>
+        <button class="ghost menubtn" id="menuBtn" type="button" aria-expanded="false" aria-controls="menu">เมนู ▾</button>
+        <div class="menu" id="menu">
+          <button class="ghost" id="themeBtn" type="button">โหมดมืด</button>
+          <button class="ghost" id="toDisplay" type="button">ดูหน้าจอแสดงผล</button>
+          <button class="ghost" data-act="rename" id="renameBtn" type="button">เปลี่ยนชื่อทีม</button>
+          <span id="finishArea"></span>
+          <span id="resetArea"></span>
+        </div>
       </div>
     </div>
 
@@ -209,6 +284,8 @@ body.show-display #snow, body.show-display .lights, body.show-display .ground { 
     </section>
 
     <div class="tabs" role="tablist" id="tabs"></div>
+
+    <div class="screenbar" id="screenbar"></div>
 
     <div class="gamehead">
       <div class="field" style="flex:1 1 200px">
@@ -239,6 +316,7 @@ body.show-display #snow, body.show-display .lights, body.show-display .ground { 
 
 <div id="display">
   <div class="greet">สุขสันต์วันคริสต์มาส และสวัสดีปีใหม่</div>
+  <div class="gtitle" id="gtitle"></div>
   <div class="dispctl"><span id="dispFinish"></span><button class="ghost" id="toController" type="button">กลับหน้าผู้ควบคุม</button></div>
   <div class="tiles" id="tiles" aria-live="polite"></div>
   <div class="results" id="results" aria-live="polite" hidden></div>
@@ -274,7 +352,7 @@ body.show-display #snow, body.show-display .lights, body.show-display .ground { 
   function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
 
   // Shared state (synced through db) and per-viewer state (this device only).
-  var S = { teamNames: DEFAULT_TEAMS.slice(), names: ["ม้วนทิชชู่สู่ชัยชนะ", "พัดปลาพาโชค", "ชูสีตามสั่ง"], scores: { t1: [0,0,0], t2: [0,0,0], t3: [0,0,0] }, finished: false };
+  var S = { teamNames: DEFAULT_TEAMS.slice(), names: ["ม้วนทิชชู่สู่ชัยชนะ", "พัดปลาพาโชค", "ชูสีตามสั่ง"], scores: { t1: [0,0,0], t2: [0,0,0], t3: [0,0,0] }, finished: false, show: 3 };
   var V = { game: 0, step: 1 };
   try {
     var rv = localStorage.getItem("scoreboard-view");
@@ -286,9 +364,10 @@ body.show-display #snow, body.show-display .lights, body.show-display .ground { 
   var pending = null, inflight = false, confirming = false, nameTimer = null;
 
   function norm(d) {
-    var out = { names: S.names.slice(), teamNames: DEFAULT_TEAMS.slice(), scores: { t1: [0,0,0], t2: [0,0,0], t3: [0,0,0] }, finished: false };
+    var out = { names: S.names.slice(), teamNames: DEFAULT_TEAMS.slice(), scores: { t1: [0,0,0], t2: [0,0,0], t3: [0,0,0] }, finished: false, show: 3 };
     if (!d) return out;
     out.finished = d.finished === true;
+    out.show = [0, 1, 2].indexOf(d.show) >= 0 ? d.show : 3;
     if (Array.isArray(d.teamNames)) for (var j = 0; j < 3; j++) if (typeof d.teamNames[j] === "string" && d.teamNames[j].trim()) out.teamNames[j] = d.teamNames[j].slice(0, 30);
     if (Array.isArray(d.names)) for (var i = 0; i < 3; i++) if (typeof d.names[i] === "string" && d.names[i]) out.names[i] = d.names[i].slice(0, 40);
     if (d.scores) TEAMS.forEach(function (t) {
@@ -331,10 +410,11 @@ body.show-display #snow, body.show-display .lights, body.show-display .ground { 
     if (patch.names) pending.names = patch.names;
     if (patch.teamNames) pending.teamNames = patch.teamNames;
     if (typeof patch.finished === "boolean") pending.finished = patch.finished;
+    if (typeof patch.show === "number") pending.show = patch.show;
     if (patch.scores) { pending.scores = pending.scores || {}; Object.keys(patch.scores).forEach(function (k) { pending.scores[k] = patch.scores[k]; }); }
     flush();
   }
-  function fullState() { return { names: S.names.slice(), teamNames: S.teamNames.slice(), scores: { t1: S.scores.t1.slice(), t2: S.scores.t2.slice(), t3: S.scores.t3.slice() }, finished: S.finished === true }; }
+  function fullState() { return { names: S.names.slice(), teamNames: S.teamNames.slice(), scores: { t1: S.scores.t1.slice(), t2: S.scores.t2.slice(), t3: S.scores.t3.slice() }, finished: S.finished === true, show: S.show }; }
   function fsPatch(p) {
     var o = {};
     Object.keys(p).forEach(function (k) {
@@ -379,7 +459,7 @@ body.show-display #snow, body.show-display .lights, body.show-display .ground { 
   /* ---------- controller view ---------- */
   function renderTabs() {
     var h = "";
-    for (var i = 0; i < 3; i++) h += '<button class="tab" role="tab" data-game="' + i + '" aria-selected="' + (V.game === i) + '">' + esc(S.names[i]) + "</button>";
+    for (var i = 0; i < 3; i++) h += '<button class="tab" role="tab" data-game="' + i + '" aria-selected="' + (V.game === i) + '"><span class="tfull">' + esc(S.names[i]) + '</span><span class="tshort">เกม ' + (i + 1) + "</span></button>";
     h += '<button class="tab" role="tab" data-game="3" aria-selected="' + (V.game === 3) + '">สรุป</button>';
     $("tabs").innerHTML = h;
   }
@@ -433,6 +513,15 @@ body.show-display #snow, body.show-display .lights, body.show-display .ground { 
     var lead = rows.filter(function (r) { return r.pos === 1; });
     $("ranksub").textContent = !any ? "ยังไม่มีคะแนน กดบวกคะแนนในแต่ละเกมได้เลย" :
       (lead.length > 1 ? "เสมอกันที่อันดับ 1: " : "นำอยู่: ") + lead.map(function (r) { return r.t.name; }).join(", ") + " (" + lead[0].sum + " คะแนน)";
+  }
+  function renderScreenBar() {
+    var g = V.game, dis = canWrite() ? "" : " disabled";
+    var onGame = g < 3 && S.show === g, onTotal = S.show === 3;
+    var h = '<span class="sblabel">จอแสดงผล</span><div class="sbbtns">';
+    if (g < 3) h += '<button class="sbbtn" data-show="' + g + '" aria-pressed="' + onGame + '" type="button"' + dis + '>เกมนี้' + (onGame ? " ✓" : "") + "</button>";
+    h += '<button class="sbbtn" data-show="3" aria-pressed="' + onTotal + '" type="button"' + dis + '>คะแนนรวม' + (onTotal ? " ✓" : "") + "</button></div>";
+    h += '<div class="sbnow">ตอนนี้จอแสดง: ' + (S.show < 3 ? "เกมที่ " + (S.show + 1) + " " + esc(S.names[S.show]) : "คะแนนรวมทุกเกม") + "</div>";
+    $("screenbar").innerHTML = h;
   }
   function renderReset() {
     var dis = canWrite() ? "" : " disabled";
@@ -569,6 +658,9 @@ body.show-display #snow, body.show-display .lights, body.show-display .ground { 
   }
   function renderDisplay() {
     $("tiles").hidden = S.finished;
+    var gt = $("gtitle");
+    gt.hidden = S.finished;
+    gt.innerHTML = S.show < 3 ? "<small>เกมที่ " + (S.show + 1) + "</small>" + esc(S.names[S.show]) : "<small>รวมทุกเกม</small>คะแนนรวม";
     $("results").hidden = !S.finished;
     if (S.finished) renderResults();
     if (S.finished && !wasFinished && document.body.classList.contains("show-display")) fxStart(10000);
@@ -582,7 +674,7 @@ body.show-display #snow, body.show-display .lights, body.show-display .ground { 
     }
     TEAMS.forEach(function (t) {
       $("dn-" + t.id).textContent = t.name;
-      var el = $("ds-" + t.id), v = total(t.id);
+      var el = $("ds-" + t.id), v = S.show < 3 ? S.scores[t.id][S.show] : total(t.id);
       if (lastShown[t.id] !== v) {
         el.textContent = v;
         if (lastShown[t.id] !== undefined) { el.classList.add("pulse"); setTimeout(function () { el.classList.remove("pulse"); }, 300); }
@@ -631,7 +723,7 @@ body.show-display #snow, body.show-display .lights, body.show-display .ground { 
   function renderAll() {
     TEAMS.forEach(function (t, i) { t.name = S.teamNames[i]; });
     $("unlock").hidden = unlocked;
-    renderTabs(); renderSteps(); renderCards(); renderTable(); renderReset(); renderFinish(); renderDisplay(); renderTeamPanel();
+    renderTabs(); renderSteps(); renderCards(); renderScreenBar(); renderTable(); renderReset(); renderFinish(); renderDisplay(); renderTeamPanel();
   }
 
   function applyRoute() {
@@ -648,13 +740,22 @@ body.show-display #snow, body.show-display .lights, body.show-display .ground { 
     if (!b) return;
     if (b.id === "unlock") { var pb = $("pinbox"); pb.hidden = !pb.hidden; if (!pb.hidden) $("pinin").focus(); return; }
     if (b.id === "pinok") { tryPin(); return; }
+    if (b.id === "menuBtn") { var mn = $("menu"); var op = mn.classList.toggle("open"); b.setAttribute("aria-expanded", op); b.textContent = op ? "เมนู ▴" : "เมนู ▾"; return; }
+    if (b.id === "themeBtn") { setTheme(document.documentElement.getAttribute("data-theme") === "dark" ? "light" : "dark"); return; }
     if (b.id === "toDisplay") { location.hash = "display"; return; }
     if (b.id === "toController") { location.hash = ""; return; }
     if (b.dataset.act) { handleAct(b.dataset.act); return; }
+    if (b.dataset.show !== undefined) {
+      if (!canWrite()) return;
+      S.show = +b.dataset.show;
+      renderAll(); push({ show: S.show });
+      return;
+    }
     if (b.dataset.game !== undefined) { V.game = +b.dataset.game; saveView(); renderAll(); return; }
     if (b.dataset.step) { V.step = +b.dataset.step; saveView(); renderSteps(); renderCards(); return; }
     if (b.dataset.team) {
       if (!canScore()) return;
+      if (navigator.vibrate) { try { navigator.vibrate(12); } catch (e) {} }
       var id = b.dataset.team, arr = S.scores[id].slice();
       arr[V.game] = Math.max(0, arr[V.game] + (+b.dataset.d));
       S.scores[id] = arr;
@@ -678,7 +779,7 @@ body.show-display #snow, body.show-display .lights, body.show-display .ground { 
     var names = S.names.slice();
     names[V.game] = e.target.value.trim() ? e.target.value.slice(0, 40) : DEFAULT_NAMES[V.game];
     S.names = names;
-    renderTabs(); renderTable();
+    renderTabs(); renderTable(); renderScreenBar(); renderDisplay();
     clearTimeout(nameTimer);
     nameTimer = setTimeout(function () { push({ names: S.names.slice() }); }, 500);
   });
@@ -693,6 +794,14 @@ body.show-display #snow, body.show-display .lights, body.show-display .ground { 
     clearTimeout(teamTimer);
     teamTimer = setTimeout(function () { push({ teamNames: S.teamNames.slice() }); }, 500);
   });
+  function setTheme(t) {
+    document.documentElement.setAttribute("data-theme", t);
+    $("themeBtn").textContent = t === "dark" ? "โหมดสว่าง" : "โหมดมืด";
+    try { localStorage.setItem("sb-theme", t); } catch (e) {}
+  }
+  var savedTheme = "light";
+  try { savedTheme = localStorage.getItem("sb-theme") === "dark" ? "dark" : "light"; } catch (e) {}
+  setTheme(savedTheme);
   function tryPin() {
     var v = $("pinin").value.trim();
     if (v === ADMIN_PIN) {
