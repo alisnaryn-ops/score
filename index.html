@@ -195,6 +195,10 @@ body.show-display #snow, body.show-display .lights, body.show-display .ground { 
     </div>
 
     <div class="notice" id="notice" hidden></div>
+    <div class="teampanel" id="pinbox" hidden style="grid-template-columns:1fr auto">
+      <div class="field"><label for="pinin">ใส่รหัสเพื่อกดคะแนน</label><input id="pinin" type="password" inputmode="numeric" autocomplete="off" maxlength="12" placeholder="รหัส"></div>
+      <button class="ghost" id="pinok" type="button">ตกลง</button>
+    </div>
     <div class="notice fin" id="finnote" hidden></div>
 
     <section class="teampanel" id="teampanel" aria-label="เปลี่ยนชื่อทีม" hidden>
@@ -642,12 +646,8 @@ body.show-display #snow, body.show-display .lights, body.show-display .ground { 
   document.addEventListener("click", function (e) {
     var b = e.target.closest("button");
     if (!b) return;
-    if (b.id === "unlock") {
-      var pin = window.prompt("ใส่รหัส");
-      if (pin === ADMIN_PIN) { unlocked = true; try { localStorage.setItem("sb-pin", pin); } catch (e) {} renderAll(); }
-      else if (pin !== null) showNotice("รหัสไม่ถูกต้อง");
-      return;
-    }
+    if (b.id === "unlock") { var pb = $("pinbox"); pb.hidden = !pb.hidden; if (!pb.hidden) $("pinin").focus(); return; }
+    if (b.id === "pinok") { tryPin(); return; }
     if (b.id === "toDisplay") { location.hash = "display"; return; }
     if (b.id === "toController") { location.hash = ""; return; }
     if (b.dataset.act) { handleAct(b.dataset.act); return; }
@@ -693,6 +693,14 @@ body.show-display #snow, body.show-display .lights, body.show-display .ground { 
     clearTimeout(teamTimer);
     teamTimer = setTimeout(function () { push({ teamNames: S.teamNames.slice() }); }, 500);
   });
+  function tryPin() {
+    var v = $("pinin").value.trim();
+    if (v === ADMIN_PIN) {
+      unlocked = true; try { localStorage.setItem("sb-pin", v); } catch (e) {}
+      $("pinbox").hidden = true; $("pinin").value = ""; showNotice(""); renderAll();
+    } else { showNotice("รหัสไม่ถูกต้อง ลองอีกครั้ง"); $("pinin").value = ""; $("pinin").focus(); }
+  }
+  $("pinin").addEventListener("keydown", function (e) { if (e.key === "Enter") tryPin(); });
   window.addEventListener("hashchange", applyRoute);
   document.addEventListener("keydown", function (e) { if (e.key === "Escape" && location.hash === "#display") location.hash = ""; });
 
