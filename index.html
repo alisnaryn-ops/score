@@ -196,7 +196,7 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
   .menubtn { display: inline-block; margin-left: auto; padding: 10px 16px; }
   .top .right > .menu { display: none; flex-basis: 100%; grid-template-columns: 1fr 1fr; gap: 8px; }
   .top .right > .menu.open { display: grid; }
-  .menu .ghost { width: 100%; min-height: 46px; }
+  .menu .ghost { width: 100%; min-height: 46px; white-space: nowrap; padding-inline: 8px; }
   .menu > span { display: contents; }
   .menu > span > .ghost, .menu > span > .confirm { grid-column: auto; }
   .menu .confirm { grid-column: 1 / -1; }
@@ -261,7 +261,7 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
         <button class="ghost menubtn" id="menuBtn" type="button" aria-expanded="false" aria-controls="menu">เมนู ▾</button>
         <div class="menu" id="menu">
           <button class="ghost" id="themeBtn" type="button">โหมดมืด</button>
-          <button class="ghost" id="toDisplay" type="button">ดูหน้าจอแสดงผล</button>
+          <button class="ghost" id="toDisplay" type="button">หน้าจอแสดงผล</button>
           <button class="ghost" data-act="rename" id="renameBtn" type="button">เปลี่ยนชื่อทีม</button>
           <span id="finishArea"></span>
           <span id="resetArea"></span>
@@ -740,6 +740,7 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
     if (!b) return;
     if (b.id === "unlock") { var pb = $("pinbox"); pb.hidden = !pb.hidden; if (!pb.hidden) $("pinin").focus(); return; }
     if (b.id === "pinok") { tryPin(); return; }
+    if (b.closest("#menu") && !(b.dataset.act === "finish" || b.id === "reset")) closeMenu();
     if (b.id === "menuBtn") { var mn = $("menu"); var op = mn.classList.toggle("open"); b.setAttribute("aria-expanded", op); b.textContent = op ? "เมนู ▴" : "เมนู ▾"; return; }
     if (b.id === "themeBtn") { setTheme(document.documentElement.getAttribute("data-theme") === "dark" ? "light" : "dark"); return; }
     if (b.id === "toDisplay") { location.hash = "display"; return; }
@@ -802,6 +803,10 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
   var savedTheme = "light";
   try { savedTheme = localStorage.getItem("sb-theme") === "dark" ? "dark" : "light"; } catch (e) {}
   setTheme(savedTheme);
+  function closeMenu() {
+    var mn = $("menu"), mb = $("menuBtn");
+    mn.classList.remove("open"); mb.setAttribute("aria-expanded", "false"); mb.textContent = "เมนู ▾";
+  }
   function tryPin() {
     var v = $("pinin").value.trim();
     if (v === ADMIN_PIN) {
