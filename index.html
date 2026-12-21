@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <style>:root{color-scheme:light;padding-block:env(safe-area-inset-top,0px) env(safe-area-inset-bottom,0px)}body{margin:0;font:14px system-ui,sans-serif}img{max-width:100%}[hidden]{display:none!important}</style>
-<title>BFF Party Games</title>
+<title>ระบบนับคะแนน</title>
 <meta name="description" content="แอปนับคะแนนการแข่งขัน 3 ทีม (แอโรบิก เบสบอล เชียร์ลีดเดอร์) 3 เกม มีหน้าผู้ควบคุมสำหรับกดบวกลบคะแนน และหน้าจอแสดงผลที่โชว์เฉพาะคะแนนรวมของแต่ละทีมแบบสด คล้ายสกอร์บอร์ดกีฬา เปิดหน้าจอแสดงผลโดยต่อท้ายลิงก์ด้วย #display">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Prompt:wght@400;500;600;700&family=Sarabun:wght@400;500;600&display=swap">
 </head>
@@ -125,12 +125,21 @@ body.show-display #display { display: flex; }
 .tile .tname { font-family: var(--font-display); font-weight: 600; color: var(--c); font-size: clamp(1.4rem, 3.2vw, 3rem); text-wrap: balance; }
 .tile .tscore { font-family: var(--font-display); font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1.05; font-size: clamp(5rem, 16vw, 14rem); transition: transform .25s; }
 .tile .tscore.pulse { transform: scale(1.08); }
+.tgames { margin-top: clamp(10px, 1.6vw, 22px); border-top: 1px solid var(--line); padding-top: clamp(8px, 1.2vw, 16px); display: flex; flex-direction: column; gap: clamp(4px, .7vw, 10px); text-align: left; }
+.grow { display: flex; justify-content: space-between; gap: 12px; font-size: clamp(1rem, 1.9vw, 1.7rem); color: var(--muted); min-width: 0; }
+.grow span { min-width: 0; overflow-wrap: anywhere; }
+.grow b { font-family: var(--font-display); font-weight: 700; color: var(--fg); font-variant-numeric: tabular-nums; }
 .tile .tunit { color: var(--muted); font-size: clamp(1rem, 1.8vw, 1.6rem); }
 .dispnote { text-align: center; color: var(--bad); font-size: 1.1rem; min-height: 1.6em; }
 .dispctl { position: absolute; top: max(12px, env(safe-area-inset-top, 0px)); right: max(12px, env(safe-area-inset-right, 0px)); display: flex; gap: 8px; align-items: center; flex-wrap: wrap; justify-content: flex-end; opacity: 0; transition: opacity .2s; }
 #display:hover .dispctl, .dispctl:focus-within { opacity: 1; }
 @media (hover: none) { .dispctl { opacity: 1; } }
 .notice.fin { border-left-color: var(--ok); }
+.syncbox { display: flex; flex-direction: column; gap: 12px; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 14px; }
+.syncbox p { margin: 0; }
+.syncbox button[data-act="make-room"] { align-self: flex-start; }
+.copyrow { display: flex; gap: 8px; }
+.copyrow input { flex: 1; min-width: 0; font: inherit; font-size: .9rem; background: var(--bg); color: var(--fg); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; }
 .teampanel { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; align-items: end; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 14px; }
 #fx { display: none; position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 5; }
 body.show-display #fx { display: block; }
@@ -176,37 +185,12 @@ body.show-display #snow, body.show-display .lights, body.show-display .ground { 
   h1 { font-size: 1.3rem; }
 }
 @media (prefers-reduced-motion: reduce) { .bar i, .tile .tscore { transition: none; } .tile .tscore.pulse { transform: none; } }
-/* มือถือ */
-@media (max-width: 600px) {
-  body { padding-left: 10px; padding-right: 10px; padding-block: 12px 32px; }
-  .wrap { gap: 14px; }
-  button { touch-action: manipulation; }
-
-  .top .right { display: grid; grid-template-columns: 1fr 1fr; width: 100%; }
-  #status { grid-column: 1 / -1; }
-  #finishArea button, #resetArea button { width: 100%; }
-
-  .tabs { grid-template-columns: 1fr 1fr; }
-
-  .cards { grid-template-columns: repeat(3, 1fr); gap: 6px; }
-  .card { padding: 10px 6px; gap: 8px; }
-  .card .name { text-align: center; overflow-wrap: anywhere; min-height: 3em; }
-  .card .score { font-size: 3rem; }
-  .card .total { font-size: .75rem; }
-  .btns { grid-template-columns: 1fr; }
-  .btns .plus { order: -1; min-height: 96px; font-size: 1.6rem; }
-  .btns button { min-height: 48px; }
-
-  th, td { padding: 10px 4px; white-space: normal; font-size: .8rem; }
-  th:first-child, td:first-child, td.pos { width: 28px; padding-left: 8px; }
-  th:last-child, td:last-child { padding-right: 8px; }
-}
 </style>
 
 <div id="controller">
   <div class="wrap">
     <div class="top">
-      <h1>BFF Party Games</h1>
+      <h1>ระบบนับคะแนน</h1>
       <div class="right">
         <span class="status" id="status"><i></i><span id="statustext">กำลังเชื่อมต่อ</span></span>
         <button class="ghost" id="toDisplay" type="button">ดูหน้าจอแสดงผล</button>
@@ -225,6 +209,8 @@ body.show-display #snow, body.show-display .lights, body.show-display .ground { 
       <div class="field"><label for="tn-t3">ชื่อทีมที่ 3</label><input id="tn-t3" data-tid="t3" type="text" maxlength="30"></div>
       <button class="ghost" data-act="rename-done" type="button">เสร็จ</button>
     </section>
+
+    <section class="syncbox" id="syncbox" hidden></section>
 
     <div class="tabs" role="tablist" id="tabs"></div>
 
@@ -247,7 +233,7 @@ body.show-display #snow, body.show-display .lights, body.show-display .ground { 
       <div class="tablewrap"><table id="table"></table></div>
     </section>
 
-    <p class="hint">หน้าจอที่ใช้โชว์: เปิดลิงก์ของแอปนี้แล้วต่อท้ายด้วย <code>#display</code> จะเห็นเฉพาะคะแนนรวมของแต่ละทีม และอัปเดตเองเมื่อกดคะแนนที่หน้านี้</p>
+    <p class="hint">หน้าจอที่ใช้โชว์: เปิดลิงก์ของแอปนี้แล้วต่อท้ายด้วย <code>#display</code> จะเห็นคะแนนรวมและคะแนนแต่ละเกมของแต่ละทีม และอัปเดตเองเมื่อกดคะแนนที่หน้านี้</p>
   </div>
 </div>
 
@@ -264,8 +250,6 @@ body.show-display #snow, body.show-display .lights, body.show-display .ground { 
   <div class="dispnote" id="dispnote"></div>
 </div>
 
-<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
-<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script>
 (function () {
   var TEAMS = [
@@ -288,7 +272,7 @@ body.show-display #snow, body.show-display .lights, body.show-display .ground { 
   } catch (e) {}
   function saveView() { try { localStorage.setItem("scoreboard-view", JSON.stringify(V)); } catch (e) {} }
 
-  var localMode = false, ref = null, loaded = false, exists = false, readOnly = false, failed = false;
+  var errShown = false, localMode = false, relayMode = false, ref = null, loaded = false, exists = false, readOnly = false, failed = false;
   var pending = null, inflight = false, confirming = false, nameTimer = null;
 
   function norm(d) {
@@ -323,7 +307,117 @@ body.show-display #snow, body.show-display .lights, body.show-display .ground { 
       }
     };
   }
-  function okText() { return localMode ? "โหมดเครื่องเดียว" : "ซิงค์แล้ว"; }
+  /* Cross-device sync without any account: scores travel as small messages through a public relay topic named by a secret room code in the link (?room=...). */
+  var RELAY_BASE = "https://ntfy.sh/";
+  var ROOM = null;
+  function relayRef(room) {
+    var topic = RELAY_BASE + "scoreboard-" + room;
+    var cur = null, curT = 0, subs = [], started = false;
+    function snap() { var d = cur; return { exists: !!d, data: function () { return d; }, metadata: { fromCache: false } }; }
+    function emit() { subs.forEach(function (cb) { cb(snap()); }); }
+    function parse(ev) { try { return JSON.parse(ev.message); } catch (e) { return null; } }
+    function accept(m) {
+      if (!m || typeof m.t !== "number" || !m.d || typeof m.d !== "object" || m.t <= curT) return false;
+      curT = m.t; cur = m.d; return true;
+    }
+    var waiters = [];
+    function echoed(t) {
+      waiters = waiters.filter(function (w) { if (t >= w.t) { w.res(); return false; } return true; });
+    }
+    function waitEcho(t) {
+      return new Promise(function (res, rej) {
+        var w = { t: t, res: res };
+        waiters.push(w);
+        setTimeout(function () {
+          var i = waiters.indexOf(w);
+          if (i >= 0) { waiters.splice(i, 1); rej({ code: "no_echo" }); }
+        }, 6000);
+      });
+    }
+    function publish() {
+      curT = Math.max(Date.now(), curT + 1);
+      var myT = curT, body = JSON.stringify({ t: myT, d: cur });
+      return fetch(topic, { method: "POST", body: body }).then(function (r) {
+        if (!r.ok) throw { code: "http_" + r.status };
+      }, function () {
+        /* The browser refused to hand back the answer (cross-site rules), but the message may still have been delivered. Send it once more without reading the answer, then wait for it to come back through the live stream. */
+        return fetch(topic, { method: "POST", body: body, mode: "no-cors" }).then(function () { return waitEcho(myT); }, function () { throw { code: "network" }; });
+      });
+    }
+    function openStream(since) {
+      var es = new EventSource(topic + "/sse?since=" + since);
+      es.onmessage = function (e) {
+        var ev; try { ev = JSON.parse(e.data); } catch (x) { return; }
+        if (ev.event !== "message") return;
+        var m = parse(ev);
+        if (m && typeof m.t === "number") echoed(m.t);
+        if (accept(m)) emit();
+      };
+    }
+    return {
+      onSnapshot: function (next, error) {
+        subs.push(next);
+        if (started) { setTimeout(function () { next(snap()); }, 0); return function () {}; }
+        started = true;
+        var ctl = new AbortController(), timer = setTimeout(function () { ctl.abort(); }, 8000);
+        fetch(topic + "/json?poll=1&since=all", { signal: ctl.signal })
+          .then(function (r) { if (!r.ok) throw 0; return r.text(); })
+          .then(function (txt) {
+            clearTimeout(timer);
+            var maxTime = 0;
+            txt.split("\n").forEach(function (line) {
+              if (!line.trim()) return;
+              var ev; try { ev = JSON.parse(line); } catch (x) { return; }
+              if (ev.event !== "message") return;
+              if (ev.time > maxTime) maxTime = ev.time;
+              accept(parse(ev));
+            });
+            emit();
+            openStream(maxTime ? maxTime : Math.floor(Date.now() / 1000) - 30);
+          })
+          .catch(function () { clearTimeout(timer); if (error) error({ code: "unavailable" }); });
+        return function () {};
+      },
+      set: function (d) { cur = JSON.parse(JSON.stringify(d)); return publish(); },
+      update: function (p) {
+        var d = JSON.parse(JSON.stringify(cur || {}));
+        Object.keys(p).forEach(function (k) { d[k] = k === "scores" ? Object.assign({}, d.scores || {}, p.scores) : p[k]; });
+        cur = d; return publish();
+      }
+    };
+  }
+  function baseUrl() { return location.href.split(/[?#]/)[0]; }
+  function linkRow(label, id, val) {
+    return '<div class="field"><label for="' + id + '">' + label + '</label><div class="copyrow"><input id="' + id + '" readonly value="' + esc(val) + '"><button class="ghost" data-act="copy" data-src="' + id + '" type="button">คัดลอก</button></div></div>';
+  }
+  function renderSyncBox() {
+    var box = $("syncbox");
+    if (relayMode) {
+      var c = baseUrl() + "?room=" + ROOM;
+      box.hidden = false;
+      box.innerHTML = "<h2>ซิงค์ข้ามเครื่องเปิดอยู่</h2>" +
+        linkRow("ลิงก์หน้าผู้ควบคุม (เปิดในโทรศัพท์)", "lk-ctl", c) +
+        linkRow("ลิงก์หน้าจอแสดงผล (เปิดในคอม)", "lk-dsp", c + "#display") +
+        '<p class="hint">คะแนนส่งผ่านเซิร์ฟเวอร์สาธารณะฟรีชื่อ ntfy.sh รหัสห้องในลิงก์คือสิ่งเดียวที่กันคนอื่นออก ใครมีลิงก์ก็ดูและกดคะแนนได้ ส่งให้เฉพาะคนที่ไว้ใจ</p>';
+    } else if (typeof claude === "undefined") {
+      box.hidden = false;
+      box.innerHTML = '<h2>อยากกดในโทรศัพท์แล้วโชว์ในคอม?</h2><p class="hint">ตอนนี้คะแนนตรงกันเฉพาะในเบราว์เซอร์เดียวกันบนเครื่องเดียวกัน กดปุ่มด้านล่างเพื่อสร้างลิงก์ห้อง แล้วเปิดลิงก์นั้นทั้งในโทรศัพท์และคอม โดยไม่ต้องมีบัญชี</p><button class="ghost" data-act="make-room" type="button">เปิดซิงค์ข้ามเครื่อง</button>';
+    }
+  }
+  function makeRoom() {
+    var a = new Uint8Array(10), code = "";
+    (window.crypto || {}).getRandomValues ? crypto.getRandomValues(a) : a.forEach(function (_, i) { a[i] = Math.floor(Math.random() * 256); });
+    for (var i = 0; i < a.length; i++) code += "abcdefghjkmnpqrstuvwxyz23456789"[a[i] % 31];
+    location.href = baseUrl() + "?room=" + code;
+  }
+  function copyLink(b) {
+    var inp = $(b.dataset.src);
+    inp.select();
+    var done = function () { b.textContent = "คัดลอกแล้ว"; setTimeout(function () { b.textContent = "คัดลอก"; }, 1500); };
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(inp.value).then(done, function () {});
+    else { try { if (document.execCommand("copy")) done(); } catch (e) {} }
+  }
+  function okText() { return relayMode ? "ซิงค์ข้ามเครื่อง" : localMode ? "โหมดเครื่องเดียว" : "ซิงค์แล้ว"; }
 
   /* ---------- sync ---------- */
   function setStatus(kind, text) {
@@ -346,10 +440,10 @@ body.show-display #snow, body.show-display .lights, body.show-display .ground { 
     inflight = true;
     var patch = pending; pending = null;
     var job = exists ? ref.update(patch) : ref.set(fullState());
-    job.then(function () { exists = true; setStatus("ok", okText()); })
+    job.then(function () { exists = true; setStatus("ok", okText()); if (errShown) { errShown = false; showNotice(""); } })
       .catch(function (e) {
         if (e && e.code === "invalid_argument") { readOnly = true; showNotice("บัญชีนี้ไม่มีสิทธิ์แก้คะแนน ขอสิทธิ์ผู้ร่วมแก้ไขจากเจ้าของแอป"); }
-        else { setStatus("bad", "บันทึกไม่สำเร็จ"); showNotice("บันทึกคะแนนล่าสุดไม่สำเร็จ ตรวจอินเทอร์เน็ตแล้วลองกดอีกครั้ง"); }
+        else { errShown = true; setStatus("bad", "บันทึกไม่สำเร็จ"); showNotice("บันทึกคะแนนล่าสุดไม่สำเร็จ" + (e && e.code ? " (" + e.code + ")" : "") + " ตรวจอินเทอร์เน็ตแล้วลองกดอีกครั้ง"); }
         renderAll();
       })
       .then(function () { inflight = false; if (pending) flush(); });
@@ -562,7 +656,7 @@ body.show-display #snow, body.show-display .lights, body.show-display .ground { 
     $("results").innerHTML = '<div class="rtitle">สรุปผลการแข่งขัน</div>' + rows.map(function (r) {
       var tie = rows.filter(function (x) { return x.pos === r.pos; }).length > 1;
       var label = tie ? "เสมอ อันดับ " + r.pos : RANK_LABEL[r.pos];
-      return '<div class="rrow' + (r.pos === 1 ? " first" : "") + '" style="--c:' + r.t.color + '"><div class="rpos">' + r.pos + '</div><div class="rname">' + esc(r.t.name) + "<small>" + label + '</small></div><div class="rsc">' + r.sum + "<small> คะแนน</small></div></div>";
+      return '<div class="rrow' + (r.pos === 1 ? " first" : "") + '" style="--c:' + r.t.color + '"><div class="rpos">' + r.pos + '</div><div class="rname">' + esc(r.t.name) + "<small>" + label + '</small><small class="rgames">' + S.names.map(function (n, i) { return esc(n) + " " + S.scores[r.t.id][i]; }).join(" · ") + '</small></div><div class="rsc">' + r.sum + "<small> คะแนน</small></div></div>";
     }).join("");
   }
   function renderDisplay() {
@@ -575,11 +669,12 @@ body.show-display #snow, body.show-display .lights, body.show-display .ground { 
     var box = $("tiles");
     if (!box.firstChild) {
       box.innerHTML = TEAMS.map(function (t) {
-        return '<div class="tile" style="--c:' + t.color + '"><div class="tname" id="dn-' + t.id + '"></div><div class="tscore" id="ds-' + t.id + '">0</div><div class="tunit">คะแนน</div></div>';
+        return '<div class="tile" style="--c:' + t.color + '"><div class="tname" id="dn-' + t.id + '"></div><div class="tscore" id="ds-' + t.id + '">0</div><div class="tunit">คะแนน</div><div class="tgames" id="dg-' + t.id + '"></div></div>';
       }).join("");
     }
     TEAMS.forEach(function (t) {
       $("dn-" + t.id).textContent = t.name;
+      $("dg-" + t.id).innerHTML = S.names.map(function (n, i) { return '<div class="grow"><span>' + esc(n) + '</span><b>' + S.scores[t.id][i] + '</b></div>'; }).join("");
       var el = $("ds-" + t.id), v = total(t.id);
       if (lastShown[t.id] !== v) {
         el.textContent = v;
@@ -645,6 +740,8 @@ body.show-display #snow, body.show-display .lights, body.show-display .ground { 
     if (!b) return;
     if (b.id === "toDisplay") { location.hash = "display"; return; }
     if (b.id === "toController") { location.hash = ""; return; }
+    if (b.dataset.act === "copy") { copyLink(b); return; }
+    if (b.dataset.act === "make-room") { makeRoom(); return; }
     if (b.dataset.act) { handleAct(b.dataset.act); return; }
     if (b.dataset.game !== undefined) { V.game = +b.dataset.game; saveView(); renderAll(); return; }
     if (b.dataset.step) { V.step = +b.dataset.step; saveView(); renderSteps(); renderCards(); return; }
@@ -703,98 +800,30 @@ body.show-display #snow, body.show-display .lights, body.show-display .ground { 
     }
   }, 10000);
 
-    var firebaseConfig = {
-    apiKey: "AIzaSyDAlpXScYgQ2tW9icplCDD_8VKMBXffLEc",
-    authDomain: "game-cf51e.firebaseapp.com",
-    projectId: "game-cf51e",
-    storageBucket: "game-cf51e.firebasestorage.app",
-    messagingSenderId: "959937660447",
-    appId: "1:959937660447:web:9899aec8024b41df16f72a"
-  };
-  try {
-    firebase.initializeApp(firebaseConfig);
-    var doc = firebase.firestore().doc("board/main");
-    ref = {
-      onSnapshot: function (next, err) { return doc.onSnapshot({ includeMetadataChanges: true }, next, err); },
-      set: function (d) { return doc.set(d); },
-      update: function (p) { return doc.set(p, { merge: true }); }
-    };
-    ref.onSnapshot(function (snap) { clearTimeout(loadTimer); onData(snap); },
-                   function (e) { clearTimeout(loadTimer); onErr(e); });
-  } catch (e) { clearTimeout(loadTimer); onErr(e); }
+  (async function () {
+    var db = null, user = null;
+    try { db = await claude.use("db"); } catch (e) {}
+    try { user = await claude.use("user"); } catch (e) {}
+    localMode = !db;
+    var room = null;
+    try { room = new URLSearchParams(location.search).get("room"); } catch (e) {}
+    if (room && !/^[a-z0-9]{8,32}$/.test(room)) room = null;
+    relayMode = localMode && !!room;
+    ROOM = room;
+    if (localMode) renderSyncBox();
+    if (localMode && !relayMode) {
+      showNotice("ไม่ได้ล็อกอิน จึงใช้โหมดเครื่องเดียว: เปิดหน้านี้กับหน้าจอแสดงผล (ต่อท้ายลิงก์ด้วย #display) ในเบราว์เซอร์เดียวกันบนเครื่องเดียวกัน คะแนนจะตรงกันเฉพาะในเครื่องนี้ ไม่ซิงค์ข้ามโทรศัพท์กับคอม");
+    }
+    if (!localMode) try {
+      var cw = user && user.can ? await user.can("data.write") : null;
+      if (cw === false) { readOnly = true; showNotice("บัญชีนี้ดูคะแนนได้อย่างเดียว ถ้าจะกดคะแนนต้องขอสิทธิ์ผู้ร่วมแก้ไขจากเจ้าของแอป"); }
+    } catch (e) {}
+    ref = relayMode ? relayRef(ROOM) : localMode ? localRef() : db.doc("board/main");
+    ref.onSnapshot(function (snap) { clearTimeout(loadTimer); onData(snap); }, function (e) { clearTimeout(loadTimer); onErr(e); });
+    renderAll();
+  })();
 })();
 </script>
-<style>
-@media (max-width: 600px) {
-  .wrap { gap: 12px; }
-  .top .right { gap: 6px; }
-  .top .ghost { width: 100%; padding: 8px 4px; font-size: .9rem; }
-  #finishArea:has(.confirm), #resetArea:has(.confirm) { grid-column: 1 / -1; }
-  .tab { padding: 8px 4px; }
-  .gamehead { gap: 8px; }
-  .gamehead .field { flex: 1 1 100% !important; }
-  .gamehead label { display: none; }
-  .steps { display: grid; grid-template-columns: repeat(3, 1fr); }
-}
-</style>
-  <style>
-body.show-display .dispctl { top: 76px; }
-body.show-display #display { padding-top: 130px; }
-body.show-display .dispctl .ghost {
-  background: #ffd666;
-  border: 2px solid #fff3c4;
-  color: #2a1a00;
-  font-weight: 700;
-  box-shadow: 0 2px 8px rgba(0,0,0,.45);
-}
-body.show-display .dispctl .danger {
-  background: #c4262e;
-  border-color: #fff;
-  color: #fff;
-}
-body.show-display .dispctl .confirm { color: #fff; }
-</style>
 
-  <style>
-body:not(.show-display) {
-  background:
-    radial-gradient(circle, rgba(255,255,255,.7) 2px, transparent 3px) 0 0 / 90px 90px,
-    radial-gradient(circle, rgba(255,255,255,.4) 1.5px, transparent 2.5px) 45px 30px / 70px 70px,
-    radial-gradient(circle at 0% 100%, rgba(200,30,50,.6), transparent 45%),
-    radial-gradient(circle at 100% 0%, rgba(200,30,50,.6), transparent 45%),
-    #0e3a2b;
-  background-attachment: fixed;
-  min-height: 100vh;
-}
-#controller h1 { color: #ffd666; }
-#controller h1::before { content: "🎄 "; }
-#controller h1::after { content: " 🎉"; }
-#controller .wrap::before {
-  content: "สุขสันต์วันคริสต์มาส และสวัสดีปีใหม่";
-  text-align: center;
-  color: #fff8ea;
-  font: 600 1.1rem var(--font-display);
-}
-#controller .status,
-#controller .hint,
-#controller .field label { color: #fff8ea; }
-#controller .hint code { color: #0e3a2b; background: #ffd666; }
-#controller .top .ghost:not(.danger) {
-  background: #ffd666;
-  border-color: #fff3c4;
-  color: #2a1a00;
-  font-weight: 700;
-}
-#controller .top .confirm { color: #fff8ea; }
-#controller::before {
-  content: "🔴 🟡 🟢 🔵 🔴 🟡 🟢 🔵 🔴 🟡 🟢 🔵";
-  display: block;
-  text-align: center;
-  white-space: nowrap;
-  overflow: hidden;
-  font-size: .8rem;
-  margin-bottom: 8px;
-}
-</style>
 </body>
 </html>
